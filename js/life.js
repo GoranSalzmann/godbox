@@ -85,8 +85,17 @@ export class Life {
     this.stats = { people: 0, sheep: 0, wolves: 0, birds: 0, fish: 0, demons: 0, golems: 0, huts: 0, worship: 0, love: this.love, fear: 0, born: 0, died: 0, prayer: null };
   }
   // Rewind support: a deep copy of everything except the shared grid.
-  snapshot() { const o = {}; for (const k of Object.keys(this)) if (k !== 'w' && k !== 'mat' && k !== 'heat' && typeof this[k] !== 'function') o[k] = this[k]; return structuredClone(o); }
-  restore(s) { Object.assign(this, s); for (const p of this.list) if (p.K) p.K = KIND[p.kind]; }
+  // An open prayer's def holds functions, which cannot be cloned: leave it out and find it again by its key.
+  snapshot() {
+    const o = {}; for (const k of Object.keys(this)) if (k !== 'w' && k !== 'mat' && k !== 'heat' && typeof this[k] !== 'function') o[k] = this[k];
+    if (o.cur) { const { def, ...cur } = o.cur; o.cur = cur; }
+    return structuredClone(o);
+  }
+  restore(s) {
+    Object.assign(this, s);
+    if (this.cur) this.cur.def = PRAYERS.find(q => q.k === this.cur.k);
+    for (const p of this.list) if (p.K) p.K = KIND[p.kind];
+  }
   // ---- helpers
   at(x, y, z) { return x < 0 || z < 0 || x >= W || z >= D || y < 0 ? A.bedrock : y >= H ? 0 : this.mat[x + SZ * z + SY * y]; }
   cnt(k) { return this.w.counts ? this.w.counts[A[k]] : 0; }

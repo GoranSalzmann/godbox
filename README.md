@@ -58,6 +58,7 @@ The simulation also runs in Node:
 node test/world.test.mjs
 node test/powers.test.mjs
 node test/life.test.mjs
+node test/rewind.test.mjs
 node test/worlds.test.mjs
 node test/fx.test.mjs
 ```

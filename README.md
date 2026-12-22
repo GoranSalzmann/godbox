@@ -2,12 +2,14 @@
 
 A 3D falling sand game where you play god. Pour sand, water, lava and acid into a small voxel world, watch everything flow, burn, freeze and react, then throw a meteor at it.
 
+**[Play it in your browser](https://goransalzmann.github.io/godbox/)**
+
 - **80 materials**, from sand, water and oil to thermite, uranium, holy water, cloners and tesla coils
 - **34 powers**: lightning, nukes, black holes, tornadoes, tsunamis, raising land, parting the sea, rewinding time and more
 - **Living things**: villagers who build, pray, and love or fear you, plus sheep, wolves, birds, fish, demons and golems
 - **8 worlds**: Eden, Volcano island, Dune sea, Winter valley, Doomed city, Crystal caverns, Alchemy lab and The void
 
-## Run it
+## Run it locally
 
 There is nothing to install or build. The game uses ES modules, so it has to come from a web server rather than from opening the file directly:
 

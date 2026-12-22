@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Godbox UI test</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../style.css"></head><body><canvas id="view"></canvas><div id="fatal" hidden></div>
+<script>
+const show = m => { const f = document.getElementById('fatal'); f.hidden = false; f.textContent += m + ' '; };
+onerror = (m, s, l) => show(m + ' @' + l); onunhandledrejection = e => show('rejection: ' + e.reason);
+</script>
+<script type="module">
+// ?s=title,play,mat,power,tip,search,worlds,settings,help,more,rank,prayer,toast,photo  &tab=0..13  &bright=1  &still=1  &audit=1  &store=1
+import { UI, ICONS } from '../js/ui.js';
+import { MID } from '../js/materials.js';
+import { POWERS } from '../js/catalog.js';
+const Q = new URLSearchParams(location.search), S = (Q.get('s') || 'title').split(',');
+if (!Q.has('store')) { try { localStorage.removeItem('godbox'); } catch {} }
+const missing = POWERS.filter(p => !ICONS[p.id]); if (missing.length) show('no icon: ' + missing.map(p => p.id));
+// painted diorama
+const cv = document.getElementById('view'), c = cv.getContext('2d');
+const paint = () => {
+  const w = cv.width = innerWidth, h = cv.height = innerHeight, br = Q.has('bright'), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, br ? '#a8c8e4' : '#27325e'); g.addColorStop(1, br ? '#e8eef2' : '#6f6a86'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const u = Math.min(w, h) / 46, n = 20; for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) { const y = 3 + Math.sin(x * .5) * 2 + Math.cos(z * .4 + x * .2) * 2.5, wet = y < 2, hh = (wet ? 2 : y) * u, X = w / 2 + (x - z) * u, Y = h * .36 + (x + z) * u * .55 - hh, k = br ? 1.25 : .85, col = wet ? [44, 120, 196] : y > 6 ? [240, 244, 250] : [92 + x * 3, 160, 58]; const f = m => `rgb(${col.map(v => v * m * k)})`; c.fillStyle = f(1); c.beginPath(); c.moveTo(X, Y); c.lineTo(X + u, Y + u * .55); c.lineTo(X, Y + u * 1.1); c.lineTo(X - u, Y + u * .55); c.fill(); c.fillStyle = f(.75); c.fillRect(X - u, Y + u * .55, u, hh + u * 3); c.fillStyle = f(.55); c.fillRect(X, Y + u * .55, u, hh + u * 3); }
+};
+paint(); addEventListener('resize', paint);
+let ui; const log = [];
+const game = {
+  state: { tool: 'power', mat: MID.sand, power: 'hand', mode: 'place', r: 5, shape: 'sphere', density: 1, strength: 1, paused: false, speed: 1, gravity: 1, night: .08, quality: .75, volume: .6, world: 'eden', seed: 7, photo: false },
+  audio: { start() { log.push('audio.start'); }, play() {} }, pick: { hit: true, x: 80, y: 30, z: 80, mat: MID.basalt, heat: 122 },
+  set(p) { Object.assign(game.state, p); ui?.sync(); }, loadWorld(id, seed = Math.random()) { log.push('load ' + id); game.set({ world: id, seed, gravity: 1, paused: false }); },
+  rewind() { log.push('rewind'); }, stepOnce() { log.push('step'); }, homeCamera() { log.push('home'); }, focus(...a) { log.push('focus ' + a); },
+};
+const stats = { people: 23, sheep: 9, wolves: 2, birds: 12, fish: 6, demons: 1, golems: 0, huts: 4, worship: 214, love: .62, fear: .3, prayer: null };
+ui = new UI(game); globalThis.ui = ui; globalThis.game = game; globalThis.stats = stats; globalThis.log = log;
+if (Q.has('still')) document.body.classList.add('still');
+if (!S.includes('title')) { ui.settle = 0; ui.begin(); ui.toasts = []; }
+const push = (ev = []) => { ui.onFrame(stats, ev, 60); ui.tick(); }; push();
+if (S.includes('mat')) { ui.pick({ m: { id: MID.lava } }); ui.showTool(); }
+if (Q.has('tab')) ui.openTab(+Q.get('tab'));
+if (S.includes('search')) { ui.act('find'); ui.$.q.value = Q.get('q') || 'gold'; ui.search(ui.$.q.value); }
+for (const k of ['worlds', 'settings', 'help', 'more', 'photo']) if (S.includes(k)) ui.act(k);
+if (S.includes('prayer')) { stats.prayer = { id: 1, text: 'O great one, the lake is dry and the sheep are looking at us.', x: 1, y: 2, z: 3 }; push(); }
+if (S.includes('answered')) push([{ type: 'answered', text: '' }]);
+if (S.includes('toast')) { ui.toastAt = -1e9; push([{ type: 'nuke' }]); }
+if (S.includes('rank')) { stats.worship = 700; push(); }
+if (S.includes('tip')) ui.showTip(ui.$.items.children[+(Q.get('n') || 2)]);
+if (S.includes('icons')) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:98;background:#0d1024;display:grid;grid-template-columns:repeat(10,1fr);place-items:center'; d.innerHTML = Object.entries(ICONS).map(([k, [a, b]]) => `<span style="font-size:12px;text-align:center"><svg viewBox="0 0 24 24" style="width:76px;display:block;fill:none;stroke:#efe4cc;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round"><path d="${a}"/><path d="${b || ''}" style="fill:#efe4cc;stroke:none"/></svg>${k}</span>`).join(''); document.body.append(d); }
+if (S.includes('keys')) { // self test of the keyboard and buttons
+  const s = game.state, bad = [], key = (k, o = {}) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...o })), ok = (n, v) => v || bad.push(n);
+  document.activeElement.blur();
+  key(' '); ok('pause', s.paused); key(' '); ok('resume', !s.paused); key('.'); ok('step', s.paused && log.includes('step')); key(' ');
+  ui.openTab(0); key('2'); ok('digit', s.tool === 'mat' && s.mat === MID.dirt); key('Tab'); ok('tab', ui.tab === 1); key('Tab', { shiftKey: true }); key('Tab', { shiftKey: true }); ok('shift tab', ui.tab === 13);
+  const r = s.r; key(']'); ok(']', s.r === r + 1); key('['); ok('[', s.r === r);
+  ui.pick({ p: POWERS[5] }); key('x'); ok('x', s.tool === 'mat' && s.mode === 'erase'); key('x'); ok('x back', s.tool === 'power' && s.power === 'lightning' && s.mode === 'place');
+  key('f'); ok('f', s.gravity === -1); key('f'); key('z'); ok('z', log.includes('rewind')); key('g'); ok('g', s.night > .5); key('g'); key('r'); ok('r', log.includes('home'));
+  key('h'); ok('h', s.photo); key('h'); ok('h back', !s.photo); key('?'); ok('?', ui.open === 'help'); key('Escape'); ok('esc', !ui.open);
+  key('/'); ok('/', document.activeElement === ui.$.q); const p0 = s.paused; ui.$.q.value = 'hon'; ui.search('hon'); key(' '); ok('typing ignored', s.paused === p0); key('Enter'); ok('enter picks', s.mat === MID.honey && s.tool === 'mat' && document.activeElement !== ui.$.q);
+  ui.openTab(13); ui.$.items.children[1].click(); ok('cosmos acts', s.gravity === -1 && s.tool === 'mat'); s.gravity = 1;
+  stats.prayer = { id: 9, text: 'x', x: 4, y: 5, z: 6 }; push(); ui.root.querySelector('[data-act=show]').click(); ok('focus', log.includes('focus 4,5,6')); stats.prayer = null; push(); ok('prayer gone', ui.$.prayer.hidden);
+  ui.act('world', 'desert'); ok('world', s.world === 'desert'); s.mat = MID.honey; ui.save({ quality: .5 }); s.mat = 1; ui.restore(); ok('storage', s.mat === MID.honey && s.quality === .5); localStorage.setItem('godbox', '{"mat":"nope","power":7,"r":"x"}'); ui.restore(); ok('bad storage', s.mat === MID.honey); localStorage.removeItem('godbox');
+  ui.sync(); log.push(bad.length ? 'FAILED ' + bad.join(', ') : 'keys all pass');
+}
+if (Q.has('audit')) {
+  const seen = document.createElement('canvas'); seen.width = innerWidth; seen.height = innerHeight; const k = seen.getContext('2d'); k.fillStyle = '#fff';
+  for (const e of ui.root.querySelectorAll('.standing,.helm,.helm .more.open,.dock,.prayer,.panel,.reading')) { const b = e.getBoundingClientRect(); k.fillRect(b.x, b.y, b.width, b.height); }
+  const d = k.getImageData(0, 0, seen.width, seen.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0;
+  const over = [...ui.root.querySelectorAll('button,.standing,.tip,.panel,input')].filter(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.items,.tabs,.panel') && (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1); }).map(e => e.className || e.dataset.act);
+  const small = [...ui.root.querySelectorAll('button')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.width < 43.500 || b.height < 43.500); }).map(e => (e.dataset.act + ':' + (e.dataset.v || '')));
+  const p = document.createElement('pre'); p.style.cssText = 'position:fixed;z-index:99;left:4px;top:45%;margin:0;background:#000;color:#0f0;font:11px monospace;white-space:pre-wrap;max-width:60%'; p.textContent = `${innerWidth}x${innerHeight} covered ${(n / seen.width / seen.height * 100).toFixed(1)}%\noutside: ${over}\nsmall: ${small}\nlog: ${log}`; document.body.append(p);
+}
+</script></body></html>

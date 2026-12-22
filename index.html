@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Godbox</title>
+<meta name="claude:search" content="Godbox is a 3D falling sand game: a small voxel world in a box where sand, water, lava, acid, fire and dozens of other materials flow, burn, freeze and react. You play its god, pouring matter, throwing lightning and meteors, raising land, and creating people who pray to you, love you or fear you. It looks like a glowing diorama in the dark, framed by a night-indigo and molten-orange interface. Also known as a powder toy, sandbox simulation or god game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1024">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="The world. Drag to use the selected material or power."></canvas>
+<div id="fatal" role="alert" hidden></div>
+<noscript><p class="noscript">Godbox needs JavaScript to run its world.</p></noscript>
+<script>
+(function () {
+  var ok = false;
+  try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  if (!ok) { var f = document.getElementById('fatal'); f.textContent = 'Godbox needs WebGL 2, which this browser did not provide. Try a current browser with hardware acceleration switched on.'; f.hidden = false; }
+})();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

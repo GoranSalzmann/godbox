@@ -1,0 +1,89 @@
+<!doctype html><meta charset="utf-8"><title>GODBOX renderer test</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas,img{position:fixed;inset:0;width:100vw;height:100vh;display:block}#log{position:fixed;left:8px;top:8px;margin:0;color:#fff;font:12px ui-monospace,monospace;white-space:pre-wrap;text-shadow:0 1px 2px #000;z-index:2}</style>
+<canvas id="c"></canvas><pre id="log"></pre>
+<script type="module">
+// Drag orbits, wheel zooms, N cycles day/night. URL options:
+// ?night=0..1 &yaw &pitch &dist &tx &ty &tz &q=quality &storm &hole=1 &bolt=1 &cur=sphere|cube|disc &t=time &churn=1 (chunk upload load)
+// &rgba8 forces the 8-bit fallback, &lose=1 (with shot) loses and restores the context
+// &shot=N draws N frames synchronously and swaps in a still image, for headless screenshots
+import { W, H, D, N, CS, CW, CH, CD, CN, idx, CHUNK_BYTES } from '../js/constants.js';
+import { MID } from '../js/materials.js';
+import { Camera } from '../js/camera.js';
+const log = document.getElementById('log'), q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? +q.get(k) : d;
+const ce = console.error; console.error = (...a) => { ce(...a); log.textContent += a.join(' ') + '\n'; };
+addEventListener('error', e => { log.textContent += e.message + ' ' + e.filename + ':' + e.lineno + '\n'; });
+const { Renderer } = await import('../js/renderer.js');
+
+const g = new Uint8Array(N * 2); for (let i = 0; i < N; i++) g[i * 2 + 1] = 60;
+const put = (x, y, z, m, h = 60) => { x |= 0; y |= 0; z |= 0; if (x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= D) return; const i = idx(x, y, z) * 2; g[i] = MID[m] ?? 0; g[i + 1] = h; };
+const box = (x, y, z, w, h, d, m, t) => { for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) put(x + i, y + j, z + k, m, t); };
+const ball = (x, y, z, r, m, t, p = 1) => { for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) for (let i = -r; i <= r; i++) if (i * i + j * j + k * k <= r * r && Math.random() < p) put(x + i, y + j, z + k, m, t); };
+const hgt = (x, z) => {
+  let h = 22 + 5 * Math.sin(x * .05 + 1) * Math.cos(z * .045) + 2.5 * Math.sin(x * .13 + z * .09);
+  const v = Math.hypot(x - 45, z - 45); h += Math.max(0, 46 - v * 1.05); if (v < 11) h = Math.min(h, 46);      // volcano
+  const l = Math.hypot((x - 105) / 1.3, z - 95); h -= Math.max(0, 17 - l * .5); return Math.max(3, h) | 0;       // lake
+};
+for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+  const h = hgt(x, z), v = Math.hypot(x - 45, z - 45);
+  for (let y = 0; y <= h; y++) put(x, y, z, y < 2 ? 'bedrock' : v < 40 && h > 30 ? 'basalt' : y < h - 4 ? 'stone' : h < 19 ? 'sand' : y < h ? 'dirt' : 'grass');
+  for (let y = h + 1; y < 18; y++) put(x, y, z, 'water');
+  if (v < 11) for (let y = h + 1; y < 50; y++) put(x, y, z, 'lava', 240);
+}
+for (let k = 0; k < 40; k++) { const x = 45 + k * .75, z = 52 + k * .6, h = hgt(x, z); for (let a = -2; a < 3; a++) for (let b = -2; b < 3; b++) { const hh = hgt(x + a, z + b); put(x + a, hh, z + b, 'lava', 240 - k * 2); } }
+const tree = (x, z) => { const h = hgt(x, z); if (h < 19 || h > 32) return; for (let i = 0; i < 8; i++) put(x, h + i, z, 'wood'); ball(x, h + 9, z, 4, 'leaves', 60, .8); };
+for (let i = 0; i < 60; i++) tree(8 + Math.random() * 144, 8 + Math.random() * 144);
+for (let i = 0; i < 300; i++) { const x = Math.random() * W | 0, z = Math.random() * D | 0, h = hgt(x, z); if (h > 19 && h < 30) put(x, h + 1, z, 'flower'); }
+box(120, 22, 40, 18, 1, 18, 'marble'); for (const [x, z] of [[120, 40], [136, 40], [120, 56], [136, 56]]) box(x, 23, z, 2, 12, 2, 'marble'); box(119, 35, 39, 20, 2, 20, 'marble'); box(127, 23, 47, 3, 2, 3, 'gold'); box(128, 25, 48, 1, 1, 1, 'lightstone');
+box(96, 18, 130, 14, 12, 1, 'glass'); box(96, 18, 130, 1, 12, 12, 'glass'); box(97, 19, 131, 12, 6, 10, 'acid');
+box(60, hgt(62, 122), 120, 8, 8, 8, 'ice', 28); box(30, hgt(33, 122), 120, 6, 14, 6, 'iron', 225); box(42, hgt(44, 126), 122, 6, 6, 6, 'stone', 10);
+ball(80, 24, 142, 5, 'crystal'); box(142, 20, 110, 6, 7, 6, 'obsidian'); box(20, 24, 96, 8, 3, 8, 'planks'); ball(24, 30, 100, 4, 'fire', 200, .5); ball(24, 37, 100, 4, 'smoke', 90, .5); ball(26, 44, 101, 5, 'smoke', 90, .35);
+ball(110, 80, 60, 9, 'cloud', 60, .8); ball(120, 81, 64, 8, 'cloud', 60, .8); ball(100, 80, 66, 7, 'cloud', 60, .8); ball(136, 82, 70, 8, 'stormcloud', 60, .8);
+ball(45, 60, 45, 7, 'smoke', 90, .5); ball(48, 70, 47, 9, 'smoke', 90, .4);
+
+const c = document.getElementById('c'), r = new Renderer(c), cam = new Camera();
+const size = () => { r.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2)); cam.aspect = innerWidth / innerHeight; }; size(); addEventListener('resize', size);
+r.setQuality(num('q', 1));
+const chunkOf = id => { const cx = id % CW, cz = (id / CW | 0) % CD, cy = id / (CW * CD) | 0, b = new Uint8Array(CHUNK_BYTES); for (let y = 0, o = 0; y < CS; y++) for (let z = 0; z < CS; z++, o += CS * 2) { const s = 2 * idx(cx * CS, cy * CS + y, cz * CS + z); b.set(g.subarray(s, s + CS * 2), o); } return b; };
+// half goes through the per-chunk path, half through the bulk path
+const some = Uint16Array.from({ length: 250 }, (_, i) => i), data = new Uint8Array(some.length * CHUNK_BYTES); some.forEach((id, i) => data.set(chunkOf(id), i * CHUNK_BYTES));
+r.uploadChunks(Uint16Array.from({ length: CN }, (_, i) => i), new Uint8Array(0), g); r.uploadChunks(some, data, g);
+
+const rows = []; const B = (x, y, z, sx, sy, sz, yaw, R, G, Bl, e = 0, a = 1) => rows.push(x, y, z, sx, sy, sz, yaw, R, G, Bl, e, a);
+for (let i = 0; i < 40; i++) { const x = 60 + Math.random() * 90, z = 20 + Math.random() * 120, h = hgt(x, z) + 1, w = Math.random() * 6; if (h < 19) continue; B(x, h + .8, z, .8, 1.6, .5, w, .8, .3, .25); B(x, h + 2, z, .8, .8, .8, w, .95, .75, .6); }
+for (let i = 0; i < 6; i++) { const x = 85 + i * 6, z = 88 + (i % 3) * 5; B(x, 13, z, 2.4, 1, 1, i, 1, .5, .1); B(x + 2, 19, z + 3, 2, 1.4, 5, i, .5, .3, .15); }
+const fxr = []; for (let i = 0; i < 160; i++) { const s = .3 + Math.random() * .5; fxr.push(45 + (Math.random() - .5) * 26, 52 + Math.random() * 30, 45 + (Math.random() - .5) * 26, s, s, s, i, 1, .5, .12, 3, i % 2 ? .7 : 1); }
+const boxes = new Float32Array(rows), fx = new Float32Array(fxr);
+cam.yaw = num('yaw', .7); cam.pitch = num('pitch', .5); cam.dist = num('dist', 210); cam.target = [num('tx', W / 2), num('ty', 30), num('tz', D / 2)];
+cam.s = { target: [...cam.target], yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+let night = num('night', 0);
+const scene = t => ({
+  time: t, night, boxes, nboxes: boxes.length / 12, fx, nfx: fx.length / 12, storm: num('storm', 0), flash: num('flash', 0),
+  lights: num('light', 0) ? [{ x: 70, y: 32, z: 100, r: 2, g: 5, b: 8, radius: 34 }] : [],
+  bolts: num('bolt', 0) ? [{ pts: Array.from({ length: 14 }, (_, i) => [104 + Math.sin(i * 7.3) * 4, 88 - i * 5.3, 84 + Math.cos(i * 5.1) * 4]).flat(), width: .8, r: .5, g: .7, b: 1, a: 1 }] : [],
+  distort: num('hole', 0) ? { x: 90, y: 58, z: 90, r: num('hr', 9), strength: 1 } : null,
+  cursor: q.has('cur') ? { x: 75.5, y: hgt(75, 100) + .5, z: 100.5, r: 8, shape: q.get('cur'), color: [1, .75, .3], pulse: 0 } : null,
+});
+if (q.has('shot')) {
+  const n = num('shot', 30); for (let i = 0; i < n; i++) { cam.update(.016); r.render(cam, scene(num('t', 5) + i * .016)); }
+  if (q.has('lose')) { // context loss round trip
+    const x = r.gl.getExtension('WEBGL_lose_context'), ev = n => new Promise(f => c.addEventListener(n, f, { once: true }));
+    let p = ev('webglcontextlost'); x.loseContext(); await p; r.render(cam, scene(5)); r.uploadChunks(some, data, g);
+    await new Promise(f => setTimeout(f, 50)); p = ev('webglcontextrestored'); x.restoreContext(); await p; for (let i = 0; i < n; i++) r.render(cam, scene(5));
+    log.textContent += 'context restored; ';
+  }
+  const gl = r.gl, px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const t0 = performance.now(); for (let i = 0; i < 20; i++) r.render(cam, scene(5)); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / 20;
+  const t1 = performance.now(); r.uploadChunks(some, data, g); const up = performance.now() - t1; r.render(cam, scene(5));
+  const img = new Image(); img.src = c.toDataURL('image/png'); document.body.append(img);
+  log.textContent += `${ms.toFixed(1)} ms/frame at ${c.width}x${c.height}, 250 chunks scanned+sent ${up.toFixed(1)} ms, gl error ${gl.getError()}, hdr ${!r.fallback}`;
+} else {
+  let auto = !q.has('yaw'), last = performance.now(), acc = 0, fr = 0;
+  c.onpointermove = e => { if (e.buttons) { auto = false; cam.orbit(e.movementX, e.movementY); } };
+  c.onwheel = e => cam.zoom(Math.exp(e.deltaY * .001)); addEventListener('keydown', e => { if (e.key === 'n') night = (night + .125) % 1.125; });
+  const loop = now => {
+    const dt = Math.min(.05, (now - last) / 1000); acc += now - last; last = now; if (auto) cam.yaw += dt * .15; cam.update(dt);
+    if (num('churn', 0)) r.uploadChunks(some, data, g); r.render(cam, scene(now / 1000));
+    if (++fr === 60) { log.textContent = (60000 / acc).toFixed(0) + ' fps'; acc = fr = 0; } requestAnimationFrame(loop);
+  }; requestAnimationFrame(loop);
+}
+</script>

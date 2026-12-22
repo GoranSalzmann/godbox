@@ -61,3 +61,7 @@ node test/fx.test.mjs
 ```
 
 `test/ui.html` and `test/render.html` are manual test pages for the browser.
+
+## License
+
+[MIT](LICENSE)
